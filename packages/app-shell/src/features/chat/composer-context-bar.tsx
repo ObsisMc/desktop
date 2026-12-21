@@ -24,13 +24,17 @@ import {
   IconCheck,
   IconChevronDown,
   IconChevronRight,
-  IconCloud,
   IconDeviceLaptop,
   IconFolder,
   IconGitBranch,
   IconPlus,
+  IconServer,
 } from "@tabler/icons-react";
 import { useProjects } from "../../state/hooks/use-projects";
+import {
+  useProjectSshConnection,
+  useSshConnections,
+} from "../../state/hooks/use-ssh-connections";
 import { useTasks } from "../../state/hooks/use-tasks";
 import { useWorkspaceGitAvailability } from "../../state/hooks/use-workspace-git";
 import { useUiStore } from "../../state/stores/ui-store";
@@ -41,8 +45,7 @@ import { useWorkspaceSelectionStore } from "../../state/stores/workspace-selecti
  * The compact row above the composer that states which project, environment,
  * and worktree a new task will run against.
  *
- * Project and branch are wired to the workspace selection. The environment tab
- * picks a value but has no execution behind it yet.
+ * All three follow the workspace selection; the environment is the place the selected project lives.
  */
 export function ComposerContextBar() {
   return (
@@ -54,19 +57,32 @@ export function ComposerContextBar() {
   );
 }
 
-/** Where a task runs. Local is the only environment the runtime can service today. */
-type TaskEnvironment = "local" | "cloud";
+/** Colour of the dot that states whether a server is usable right now. */
+function connectionDot(state: string): string {
+  if (state === "ready") return "bg-emerald-500";
+  if (state === "connecting" || state === "reconnecting") return "bg-amber-500";
+  return "bg-muted-foreground/40";
+}
 
 /**
- * Chooses between local and cloud execution.
+ * Chooses where the agent works: this computer, or a project on an SSH server.
  *
- * The choice is component state on purpose: nothing consumes it yet, so lifting
- * it into a store would only invent a contract that the runtime has to match
- * later. It moves once one of the two environments actually dispatches work.
+ * The execution place belongs to the project, so picking a server means picking one of its
+ * projects, and this tab only reflects the current selection.
  */
 function EnvironmentTab() {
   const { t } = useTranslation();
-  const [environment, setEnvironment] = useState<TaskEnvironment>("local");
+  const { data: projects = [] } = useProjects();
+  const { data: connections = [] } = useSshConnections();
+  const projectId = useWorkspaceSelectionStore((s) => s.selection.projectId);
+  const remote = useProjectSshConnection(projectId);
+  const setDialog = useUiStore((s) => s.setDialog);
+  const remoteIds = new Set(
+    connections.flatMap((c) => c.projects.map((project) => project.projectId)),
+  );
+  const localProject = projects.find((project) => !remoteIds.has(project.id));
+  const select = (id: string) =>
+    startSessionDraft({ projectId: id, taskId: null });
 
   return (
     <DropdownMenu>
@@ -78,45 +94,91 @@ function EnvironmentTab() {
             size="sm"
             className={`${CONTEXT_TAB_CLASS} shrink-0`}
             aria-label={t("chat.contextBar.selectEnvironment")}
+            title={
+              remote &&
+              t("chat.contextBar.sshHint", {
+                server: remote.connection.name,
+                path: remote.path,
+              })
+            }
           />
         }
       >
-        {environment === "local" ? (
+        {remote === undefined ? (
           <IconDeviceLaptop className="size-3.5" />
         ) : (
-          <IconCloud className="size-3.5" />
+          <IconServer className="size-3.5" />
         )}
-        {environment === "local" ? t("chat.local") : t("chat.cloud")}
+        {remote?.connection.name ?? t("chat.contextBar.local")}
+        {remote && (
+          <span
+            className={`size-1.5 rounded-full ${connectionDot(remote.connection.state)}`}
+          />
+        )}
         <IconChevronDown
           className="size-3 opacity-50 transition-transform group-data-popup-open/context-trigger:rotate-180"
           aria-hidden="true"
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" side="top" className="w-28">
-        {/* DropdownMenuLabel is a group label, so it throws unless a group owns it. */}
+      <DropdownMenuContent align="end" side="top" className="w-60">
         <DropdownMenuGroup className={MENU_GROUP_CLASS}>
-          <DropdownMenuLabel className={MENU_LABEL_CLASS}>
-            {t("chat.contextBar.launchMode")}
-          </DropdownMenuLabel>
           <DropdownMenuItem
             className={MENU_ITEM_CLASS}
-            onClick={() => setEnvironment("local")}
+            disabled={localProject === undefined && remote !== undefined}
+            onClick={() => localProject && remote && select(localProject.id)}
           >
             <IconDeviceLaptop className={MENU_ICON_CLASS} />
-            {t("chat.contextBar.runLocally")}
-            {environment === "local" && (
-              <IconCheck className={MENU_CHECK_CLASS} />
-            )}
+            {t("chat.contextBar.local")}
+            {remote === undefined && <IconCheck className={MENU_CHECK_CLASS} />}
           </DropdownMenuItem>
+        </DropdownMenuGroup>
+        {connections.map((connection) => (
+          <DropdownMenuGroup key={connection.id} className={MENU_GROUP_CLASS}>
+            <DropdownMenuLabel
+              className={`${MENU_LABEL_CLASS} flex items-center gap-1.5`}
+            >
+              <IconServer className="size-3.5" />
+              {connection.name}
+              <span className="ml-auto inline-flex items-center gap-1 text-[11px]">
+                <span
+                  className={`size-1.5 rounded-full ${connectionDot(connection.state)}`}
+                />
+                {t(`chat.contextBar.ssh.${connection.state}`)}
+              </span>
+            </DropdownMenuLabel>
+            {connection.projects.map((project) => (
+              <DropdownMenuItem
+                key={project.projectId}
+                className={MENU_ITEM_CLASS}
+                onClick={() => select(project.projectId)}
+              >
+                <IconFolder className={MENU_ICON_CLASS} />
+                <span className="truncate">{project.path}</span>
+                {project.projectId === projectId && (
+                  <IconCheck className={MENU_CHECK_CLASS} />
+                )}
+              </DropdownMenuItem>
+            ))}
+            <DropdownMenuItem
+              className={MENU_ITEM_CLASS}
+              onClick={() => setDialog({ kind: "sshProject", connection })}
+            >
+              <IconPlus className={MENU_ICON_CLASS} />
+              {t(
+                connection.state === "ready"
+                  ? "chat.contextBar.otherDirectory"
+                  : "ssh.reconnectTitle",
+              )}
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        ))}
+        <DropdownMenuGroup className={MENU_GROUP_CLASS}>
           <DropdownMenuItem
             className={MENU_ITEM_CLASS}
-            onClick={() => setEnvironment("cloud")}
+            onClick={() => setDialog({ kind: "sshProject" })}
           >
-            <IconCloud className={MENU_ICON_CLASS} />
-            {t("chat.cloud")}
-            {environment === "cloud" && (
-              <IconCheck className={MENU_CHECK_CLASS} />
-            )}
+            <IconPlus className={MENU_ICON_CLASS} />
+            {t("chat.contextBar.addSsh")}
           </DropdownMenuItem>
         </DropdownMenuGroup>
       </DropdownMenuContent>

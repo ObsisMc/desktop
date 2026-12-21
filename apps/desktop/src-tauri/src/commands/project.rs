@@ -44,3 +44,38 @@ async_backend_command!(
     projects.delete,
     "Commits the aggregate cascade and schedules its durable Git cleanup."
 );
+async_backend_command!(
+    test_ssh_connection,
+    TestSshConnectionRequest,
+    TestSshConnectionResponse,
+    remote.test,
+    "SSH remote prototype: testSshConnection."
+);
+async_backend_command!(
+    list_ssh_directory,
+    ListSshDirectoryRequest,
+    ListSshDirectoryResponse,
+    remote.list_directory,
+    "SSH remote prototype: listSshDirectory."
+);
+async_backend_command!(
+    create_ssh_project,
+    CreateSshProjectRequest,
+    CreateProjectResponse,
+    remote.create_project,
+    "SSH remote prototype: createSshProject."
+);
+async_backend_command!(
+    list_ssh_connections,
+    ListSshConnectionsRequest,
+    ListSshConnectionsResponse,
+    remote.list,
+    "SSH remote prototype: listSshConnections."
+);
+async_backend_command!(
+    disconnect_ssh,
+    DisconnectSshRequest,
+    DisconnectSshResponse,
+    remote.disconnect,
+    "SSH remote prototype: disconnectSsh."
+);

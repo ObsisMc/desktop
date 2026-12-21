@@ -333,6 +333,10 @@ fn bootstrap_desktop(app: &tauri::AppHandle) -> Result<DesktopBootstrap, Desktop
 fn desktop_home_directory(
     app: &tauri::AppHandle,
 ) -> Result<std::path::PathBuf, DesktopBootstrapError> {
+    // Prototype only: keeps demo runs away from the user's real plugins.
+    if let Some(home) = std::env::var_os("ORA_HOME_DIR") {
+        return Ok(home.into());
+    }
     let user_home_directory = app
         .path()
         .home_dir()

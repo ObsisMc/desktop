@@ -99,6 +99,7 @@ pub struct Backend {
     workflow_run: Arc<WorkflowRuns>,
     app_events: Arc<AppEventHub>,
     database_origin: DatabaseOrigin,
+    remote: Arc<crate::remote::RemoteApi>,
     /// Keeps the loopback completion MCP server alive for this backend composition.
     _completion_server: Arc<crate::workflow::run::interactive::CompletionMcpServer>,
 }
@@ -201,6 +202,8 @@ impl Backend {
                 completion_server.endpoint(),
             ),
         )];
+        let remote = crate::remote::RemoteApi::open(pool.clone(), &paths.app_data_directory)
+            .map_err(BackendBootstrapError::CompletionServer)?;
         let runtime_handle = crate::agent_runtime::LateRuntimeHandle::default();
         // Compose one physical coordinator for every execution and mutation entry point.
         let git_cleanup_worker =
@@ -388,6 +391,7 @@ impl Backend {
             workflow_run,
             app_events,
             database_origin,
+            remote,
             _completion_server: completion_server,
         })
     }
@@ -418,6 +422,11 @@ impl Backend {
     }
 
     /// Shares complete project use cases, including aggregate deletion and cleanup notification.
+    pub fn remote(&self) -> Arc<crate::remote::RemoteApi> {
+        self.remote.clone()
+    }
+
+    /// Shares project use cases.
     pub fn projects(&self) -> Arc<ProjectApi> {
         self.project.clone()
     }

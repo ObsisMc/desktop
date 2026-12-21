@@ -11,6 +11,15 @@ export type CreateProjectRequest = { name: string; mainWorkspacePath: string };
 export type CreateProjectResponse = { project: Project };
 
 /**
+ * Creates a project whose main workspace is a directory on a connected server.
+ */
+export type CreateSshProjectRequest = {
+  connectionId: string;
+  name: string;
+  path: string;
+};
+
+/**
  * Identifies which project to delete.
  */
 export type DeleteProjectRequest = { projectId: string };
@@ -19,6 +28,16 @@ export type DeleteProjectRequest = { projectId: string };
  * Returns the deleted project identifier after a successful delete request.
  */
 export type DeleteProjectResponse = { projectId: string };
+
+/**
+ * Disconnects a server; an unsaved one is forgotten.
+ */
+export type DisconnectSshRequest = { connectionId: string };
+
+/**
+ * Confirms the disconnect request was accepted.
+ */
+export type DisconnectSshResponse = Record<symbol, never>;
 
 /**
  * Identifies which project to fetch.
@@ -51,6 +70,32 @@ export type ListProjectsRequest = Record<symbol, never>;
 export type ListProjectsResponse = { projects: Array<Project> };
 
 /**
+ * Lists saved SSH connections.
+ */
+export type ListSshConnectionsRequest = Record<symbol, never>;
+
+/**
+ * Every saved SSH connection.
+ */
+export type ListSshConnectionsResponse = { connections: Array<SshConnection> };
+
+/**
+ * Lists one directory on a connected server.
+ */
+export type ListSshDirectoryRequest = { connectionId: string; path: string };
+
+/**
+ * Entry names; `error` explains a directory that cannot be listed.
+ */
+export type ListSshDirectoryResponse = {
+  path: string;
+  folders: Array<string>;
+  files: Array<string>;
+  writable: boolean;
+  error: string | null;
+};
+
+/**
  * Describes the public project payload shared across adapter responses.
  */
 export type Project = { id: string; name: string };
@@ -62,6 +107,76 @@ export type ProjectBranch = {
   name: string;
   refName: string;
   displayName: string;
+};
+
+/**
+ * How Ora logs in to an SSH server.
+ */
+export type SshAuthKind = "key" | "password";
+
+/**
+ * One saved SSH connection with its live state.
+ */
+export type SshConnection = {
+  id: string;
+  name: string;
+  host: string;
+  port: number;
+  user: string;
+  auth: SshAuthKind;
+  keyPath: string | null;
+  state: string;
+  projects: Array<SshProject>;
+};
+
+/**
+ * A project living on an SSH server.
+ */
+export type SshProject = { projectId: string; path: string };
+
+/**
+ * One line of a connection test; `step` is reach, host_key, login, system, or install.
+ */
+export type SshStep = {
+  step: string;
+  status: SshStepStatus;
+  detail: string | null;
+};
+
+/**
+ * Outcome of one step of a connection test.
+ */
+export type SshStepStatus = "ok" | "failed" | "confirm" | "skipped";
+
+/**
+ * Tests one SSH server for real: logs in, installs the helper, and keeps the connection.
+ */
+export type TestSshConnectionRequest = {
+  /**
+   * Set when testing a saved connection again.
+   */
+  connectionId: string | null;
+  host: string;
+  port: number;
+  user: string;
+  auth: SshAuthKind;
+  keyPath: string | null;
+  password: string | null;
+  /**
+   * Fingerprint the user just confirmed.
+   */
+  trustedFingerprint: string | null;
+};
+
+/**
+ * Every step of a connection test; `fingerprint` is set when the user must confirm the host.
+ */
+export type TestSshConnectionResponse = {
+  connectionId: string;
+  ready: boolean;
+  steps: Array<SshStep>;
+  fingerprint: string | null;
+  home: string | null;
 };
 
 /**

@@ -37,6 +37,7 @@ ora-plugin-protocol = { workspace = true }
 ora-plugin-runtime = { workspace = true }
 ora-plugin-registry = { workspace = true }
 ora-process = { workspace = true }
+ora-remote-host = { workspace = true }
 ora-runtime-settings = { workspace = true }
 ora-scheduler = { workspace = true }
 ora-session-store = { workspace = true }
@@ -53,7 +54,7 @@ time = { workspace = true }
 chrono-tz = { workspace = true }
 chrono = { workspace = true }
 cron = { workspace = true }
-tokio = { workspace = true, features = ["io-util", "rt", "sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "rt", "rt-multi-thread", "sync", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
 tracing = { workspace = true }
 uuid = { workspace = true }

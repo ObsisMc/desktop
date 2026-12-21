@@ -312,6 +312,16 @@ impl SessionSetup for SessionMcpHost {
         SessionMcpHost::host_mcp_servers(self)
     }
 
+    fn session_host_servers(
+        &self,
+        session_id: &SessionId,
+        workspace_id: &WorkspaceId,
+    ) -> Vec<agent_client_protocol_schema::v1::McpServer> {
+        let mut servers = SessionMcpHost::host_mcp_servers(self);
+        servers.extend(crate::remote::session_server(session_id, workspace_id));
+        servers
+    }
+
     fn desired_mcp_revision(&self) -> Result<SessionMcpRevision, RuntimeError> {
         resolve_session_mcp_revision(self, self, &self.selection).map_err(mcp_runtime_error)
     }
@@ -348,6 +358,10 @@ pub(crate) struct DesktopWorkspaceDirectory {
 
 impl WorkspaceDirectory for DesktopWorkspaceDirectory {
     fn workspace_cwd(&self, workspace_id: &WorkspaceId) -> Result<PathBuf, RuntimeError> {
+        // A remote project has no local directory; the agent runs in a dedicated empty one.
+        if let Some(cwd) = crate::remote::local_cwd(workspace_id) {
+            return Ok(cwd);
+        }
         resolve_workspace_cwd(&self.pool, workspace_id, &self.relative_path_base)
             .map_err(RuntimeError::from)
     }

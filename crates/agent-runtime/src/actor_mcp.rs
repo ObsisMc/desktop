@@ -289,7 +289,9 @@ impl<H: AgentRuntimeHost> RuntimeActor<H> {
         // The refresh reconnects the delivered MCP servers before responding, so its inactivity
         // window widens with the snapshot just like `session/new` does.
         let window = session_setup_window(&snapshot);
-        let host_servers = self.session_mcp.host_mcp_servers();
+        let host_servers = self
+            .session_mcp
+            .session_host_servers(&self.session.id, &self.session.workspace_id);
         let redactable = crate::mcp_resolver::redactable_mcp_values(&snapshot, &host_servers);
         // The plugin id is the supervised identity, not a re-lookup, so a value is never delivered
         // without a registration (ADR D2).

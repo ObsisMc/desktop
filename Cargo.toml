@@ -96,6 +96,8 @@ edition = "2024"
 rust-version = "1.95.0"
 
 [workspace.dependencies]
+# Prototype only (circus#2246): the remote module lives outside this repository.
+ora-remote-host = { path = "/home/ubuntu/circus-4256c7ef67eeb6f9/ssh-remote-prototype-6e1416/prototype/ssh-remote/crates/host" }
 # Internal
 ora-application = { path = "crates/application" }
 ora-acp = { path = "crates/acp" }

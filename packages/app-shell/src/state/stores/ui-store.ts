@@ -1,11 +1,12 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Session } from "@ora/contracts";
+import type { Session, SshConnection } from "@ora/contracts";
 import { createDebouncedJSONStorage } from "./debounced-json-storage";
 
 /** Shape of the create dialog currently driven from the workspace tree. */
 export type DialogState =
   | { kind: "project" }
+  | { kind: "sshProject"; connection?: SshConnection }
   | { kind: "task"; projectId: string }
   | { kind: "session"; workspaceId: string; entity?: Session }
   | {

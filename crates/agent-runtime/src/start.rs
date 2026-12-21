@@ -403,7 +403,7 @@ pub(super) async fn create_provider_session<H: AgentRuntimeHost>(
     // request asks the agent to connect any MCP servers.
     let setup_window = session_setup_window(&mcp);
     let setup_registration = supervisor.begin_session_setup();
-    let host_servers = session_mcp.host_mcp_servers();
+    let host_servers = session_mcp.session_host_servers(ora_session_id, workspace_id);
     // Register the sensitive runtime values before they reach the Agent (ADR D2/D4). The plugin id
     // is the supervised identity itself, not a re-lookup, so a value is never delivered without a
     // registration (ADR D2).

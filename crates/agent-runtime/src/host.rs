@@ -223,6 +223,15 @@ pub trait SessionSetup: Clone + Send + Sync + 'static {
         Vec::new()
     }
 
+    /// Host-owned servers for one concrete session; a remote workspace adds its own endpoint.
+    fn session_host_servers(
+        &self,
+        _session_id: &SessionId,
+        _workspace_id: &WorkspaceId,
+    ) -> Vec<McpServer> {
+        self.host_mcp_servers()
+    }
+
     /// Builds the secret-free Desired revision without producing ACP payloads.
     fn desired_mcp_revision(&self) -> Result<SessionMcpRevision, RuntimeError>;
 
@@ -251,6 +260,15 @@ pub trait RuntimeEvents: Clone + Send + Sync + 'static {
 
     /// Replaces the host's still-open records. This callback is optional, lossy and memory-only.
     fn record_preview(&self, _session_id: &SessionId, _records: &[ora_history::AssembledRecord]) {}
+    /// Lets the host complete a tool call with execution facts it owns, before the update is
+    /// observed, recorded, or delivered.
+    fn enrich_update(
+        &self,
+        _session_id: &SessionId,
+        _update: &mut agent_client_protocol_schema::v1::SessionUpdate,
+    ) {
+    }
+
     /// A session's persisted title changed.
     fn session_title_updated(&self, session_id: &SessionId);
 
@@ -346,6 +364,11 @@ pub trait SkillCatalogSource: Clone + Send + Sync + 'static {
         &self,
         workspace_id: &WorkspaceId,
     ) -> Result<SkillCatalogSnapshot, RuntimeError>;
+
+    /// Text placed before the user's message whenever the agent starts without prior context.
+    fn session_preamble(&self, _workspace_id: &WorkspaceId) -> Option<String> {
+        None
+    }
 
     /// Counts the changes to the catalog or to what of it is available, within this process.
     ///
