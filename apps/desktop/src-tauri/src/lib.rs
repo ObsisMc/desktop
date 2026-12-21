@@ -341,6 +341,10 @@ fn desktop_home_directory(
         .path()
         .home_dir()
         .map_err(DesktopBootstrapError::OraHomeDirectory)?;
+    // Prototype only: the test installer has its own identifier, so it must not touch `~/.ora`.
+    if app.config().identifier.ends_with(".sshprototype") {
+        return Ok(user_home_directory.join(".ora-ssh-prototype"));
+    }
     Ok(user_home_directory.join(ORA_HOME_DIRECTORY_NAME))
 }
 

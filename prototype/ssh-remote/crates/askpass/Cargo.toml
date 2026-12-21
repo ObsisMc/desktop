@@ -1,0 +1,4 @@
+[package]
+name = "ora-askpass"
+edition.workspace = true
+version.workspace = true

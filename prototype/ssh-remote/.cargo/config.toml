@@ -1,0 +1,8 @@
+# 用 Rust 自带的链接器，Windows、macOS 和 Linux 上都能直接编译出 Linux 执行器，不用装交叉编译工具。
+[target.x86_64-unknown-linux-musl]
+linker = "rust-lld"
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
+# 密码应答程序不依赖额外的运行库，干净的 Windows 上也能启动。
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

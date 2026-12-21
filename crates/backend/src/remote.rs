@@ -43,6 +43,21 @@ pub struct RemoteApi {
     cards: cards::Cards,
 }
 
+/// Finds the password responder and the server-side helpers: next to an installed app, else in the
+/// checkout that built this binary (`prototype/ssh-remote/scripts/build.ts` puts them there).
+fn tools_directory() -> PathBuf {
+    let installed = std::env::current_exe().ok().and_then(|exe| {
+        let directory = exe.parent()?.join("ssh-remote");
+        directory.is_dir().then_some(directory)
+    });
+    installed.unwrap_or_else(|| {
+        PathBuf::from(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../prototype/ssh-remote/dist"
+        ))
+    })
+}
+
 /// The workspace's server and directory, or `None` for a local workspace.
 struct Target {
     spec: ServerSpec,
@@ -53,13 +68,10 @@ impl RemoteApi {
     /// Starts the loopback tool service on its own runtime.
     pub(crate) fn open(pool: RepositoryPool, app_data: &Path) -> std::io::Result<Arc<Self>> {
         let directory = app_data.join("remote");
-        let tools = PathBuf::from(
-            std::env::var_os("ORA_REMOTE_PROTOTYPE")
-                .unwrap_or_else(|| "prototype/ssh-remote".into()),
-        );
+        let tools = tools_directory();
         let helper = |arch: &str| {
-            let path = format!("target/{arch}-unknown-linux-musl/release/ora-remote-helper");
-            (arch.to_owned(), tools.join(path))
+            let path = tools.join(format!("ora-remote-helper-{arch}"));
+            (arch.to_owned(), path)
         };
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
@@ -69,7 +81,7 @@ impl RemoteApi {
         let host = runtime.block_on(Host::start(HostConfig {
             env: ConnEnv {
                 data_dir: directory.clone(),
-                askpass: tools.join("target/host/debug/ora-askpass"),
+                askpass: tools.join(format!("ora-askpass{}", std::env::consts::EXE_SUFFIX)),
                 helpers: ["aarch64", "x86_64"].map(helper).into_iter().collect(),
                 ssh_program: "ssh".into(),
                 ssh_config: std::env::var_os("ORA_SSH_CONFIG").map(Into::into),
