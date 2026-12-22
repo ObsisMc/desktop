@@ -27,11 +27,11 @@ def server(sid, ip, auth="key", user="dev", port=22, secret=None, key=None):
 class Host:
     """一个独立的本机端进程，数据目录互不相干。"""
 
-    def __init__(self, name, servers, sessions):
+    def __init__(self, name, servers, sessions, askpass=ROOT / "target/host/debug/ora-askpass"):
         self.dir = RUN / "verify" / name
         subprocess.run(["rm", "-rf", str(self.dir)])
         self.dir.mkdir(parents=True, mode=0o700)
-        cfg = {"data_dir": str(self.dir), "askpass": str(ROOT / "target/host/debug/ora-askpass"),
+        cfg = {"data_dir": str(self.dir), "askpass": str(askpass),
                "helpers": {ARCH: str(ROOT / f"target/{ARCH}-unknown-linux-musl/release/ora-remote-helper")},
                "servers": servers, "endpoints": str(self.dir / "endpoints.json"),
                "sessions": [{"key": k, "server": s, "root": r} for k, s, r in sessions]}
@@ -117,6 +117,9 @@ def login():
     n = new.count(f"port {ports['a']} ssh2: ED25519")
     check(g, "会话 a、b 共用一次登录", ports["a"] == ports["b"] and n == 1, f"两个会话的 SSH 来源端口都是 {ports['a']}，sshd 对这个端口只记录了 {n} 次 Accepted publickey")
     check(g, "sshd 确认另一台用的是密码", f"Accepted password for ops from" in new and f"port {ports['c']} ssh2" in new)
+    noask = Host("noaskpass", [server("n", ip)], [], askpass="/没有/ora-askpass")
+    check(g, "应答程序启动不了时说明真正的原因", "启动不了密码应答程序" in noask.out[0], noask.out[0])
+    noask.close()
     pw = (RUN / "secrets/password").read_text()
     leaked = [str(f) for f in h.dir.iterdir() if f.is_file() and pw in f.read_text(errors="ignore")]
     cmd = b"".join(Path(f"/proc/{p}/{f}").read_bytes() for p in [h.p.pid, *[l["ssh_pid"] for l in h.log() if l["state"] == "ready"]] for f in ("cmdline", "environ"))

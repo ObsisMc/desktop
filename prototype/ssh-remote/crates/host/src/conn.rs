@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -386,7 +386,8 @@ async fn establish(spec: &ServerSpec, env: &ConnEnv, secret: Option<Secret>, tru
         }
     }
     let internal = |e: std::io::Error| ConnError::new(Step::Reach, "internal", e.to_string());
-    let ask = askpass::start(spec.clone(), secret, trust).map_err(internal)?;
+    let ask = askpass::start(&env.askpass, spec.clone(), secret, trust)
+        .map_err(|e| ConnError::new(Step::HostKey, "askpass", format!("无法准备密码应答程序：{e}")))?;
     let nonce = format!("ORA{}", uuid::Uuid::new_v4().simple());
     let mut cmd = tokio::process::Command::new(&env.ssh_program);
     if let Some(config) = &env.ssh_config {
@@ -424,7 +425,7 @@ async fn establish(spec: &ServerSpec, env: &ConnEnv, secret: Option<Secret>, tru
     }
     let script = BOOTSTRAP.replace("@NONCE@", &nonce);
     cmd.arg("--").arg(&spec.host).arg(format!("exec sh -c '{script}'"));
-    cmd.env("SSH_ASKPASS", &env.askpass).env("SSH_ASKPASS_REQUIRE", "force");
+    cmd.env("SSH_ASKPASS", &ask.program).env("SSH_ASKPASS_REQUIRE", "force");
     // 早于 8.4 的 ssh（Windows 10 自带的 8.1）不认识 REQUIRE，要有 DISPLAY 才会用 askpass。
     if std::env::var_os("DISPLAY").is_none() {
         cmd.env("DISPLAY", "ora:0");
@@ -461,7 +462,7 @@ async fn establish(spec: &ServerSpec, env: &ConnEnv, secret: Option<Secret>, tru
         Ok(Err(None)) => {
             let _ = timeout(Duration::from_secs(3), child.wait()).await;
             let _ = timeout(Duration::from_secs(1), stderr_done).await;
-            return Err(explain(spec, &diag.lock().unwrap(), &ask.asked.lock().unwrap()));
+            return Err(explain(spec, &ask.program, &diag.lock().unwrap(), &ask.asked.lock().unwrap()));
         }
         Err(_) => {
             let d = diag.lock().unwrap();
@@ -524,7 +525,7 @@ async fn bootstrap(stdin: &mut ChildStdin, stdout: &mut BufReader<ChildStdout>, 
 }
 
 /// 把 ssh 的失败翻译成"哪一步、为什么"。
-fn explain(spec: &ServerSpec, d: &Diag, asked: &askpass::Asked) -> ConnError {
+fn explain(spec: &ServerSpec, askpass: &Path, d: &Diag, asked: &askpass::Asked) -> ConnError {
     let last = d.lines.last().cloned().unwrap_or_default();
     if d.host_key_changed {
         return ConnError::new(Step::HostKey, "host_key_changed", "服务器的主机指纹变了，可能是重装，也可能有人冒充。已停止连接。");
@@ -543,6 +544,14 @@ fn explain(spec: &ServerSpec, d: &Diag, asked: &askpass::Asked) -> ConnError {
             format!("连不上 {}:{}：{last}", spec.host, spec.port)
         };
         return ConnError::new(Step::Reach, "unreachable", message);
+    }
+    // ssh 启动不了应答程序时，会当作用户拒绝了指纹或输入了空密码，它自己的报错会让人误解。
+    let host_key_refused = d.lines.iter().any(|l| l.contains("Host key verification failed"));
+    let not_started = d.lines.iter().find(|l| l.contains("ssh_askpass:"));
+    if !asked.contacted && (host_key_refused || not_started.is_some()) {
+        let step = if host_key_refused { Step::HostKey } else { Step::Login };
+        let reason = not_started.map(|l| format!("（{l}）")).unwrap_or_default();
+        return ConnError::new(step, "askpass", format!("ssh 启动不了密码应答程序，无法确认指纹或输入密码：{}{reason}", askpass.display()));
     }
     if !d.authenticated {
         let denied = d.lines.iter().any(|l| l.contains("Permission denied"));
