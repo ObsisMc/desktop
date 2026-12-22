@@ -37,6 +37,10 @@
       "exports": ["SessionHistoryBanner"],
       "purpose": "Workspace composes chat-owned history status above the conversation."
     },
+    "./session-location-badge": {
+      "exports": ["SessionLocationBadge"],
+      "purpose": "Workspace places chat-owned session location (this computer or an SSH server) in the conversation header."
+    },
     "./session-mcp-health-banner": {
       "exports": ["SessionMcpHealthBanner"],
       "purpose": "Workspace composes chat-owned MCP health status above the conversation, scoped to that session's MCP selection."

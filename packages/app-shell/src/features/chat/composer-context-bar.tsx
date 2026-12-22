@@ -40,6 +40,7 @@ import { useWorkspaceGitAvailability } from "../../state/hooks/use-workspace-git
 import { useUiStore } from "../../state/stores/ui-store";
 import { startSessionDraft } from "../../state/session-drafts";
 import { useWorkspaceSelectionStore } from "../../state/stores/workspace-selection-store";
+import { SshConnectionDot } from "./ssh-connection-dot";
 
 /**
  * The compact row above the composer that states which project, environment,
@@ -55,13 +56,6 @@ export function ComposerContextBar() {
       <EnvironmentTab />
     </div>
   );
-}
-
-/** Colour of the dot that states whether a server is usable right now. */
-function connectionDot(state: string): string {
-  if (state === "ready") return "bg-emerald-500";
-  if (state === "connecting" || state === "reconnecting") return "bg-amber-500";
-  return "bg-muted-foreground/40";
 }
 
 /**
@@ -110,11 +104,7 @@ function EnvironmentTab() {
           <IconServer className="size-3.5" />
         )}
         {remote?.connection.name ?? t("chat.contextBar.local")}
-        {remote && (
-          <span
-            className={`size-1.5 rounded-full ${connectionDot(remote.connection.state)}`}
-          />
-        )}
+        {remote && <SshConnectionDot state={remote.connection.state} />}
         <IconChevronDown
           className="size-3 opacity-50 transition-transform group-data-popup-open/context-trigger:rotate-180"
           aria-hidden="true"
@@ -140,9 +130,7 @@ function EnvironmentTab() {
               <IconServer className="size-3.5" />
               {connection.name}
               <span className="ml-auto inline-flex items-center gap-1 text-[11px]">
-                <span
-                  className={`size-1.5 rounded-full ${connectionDot(connection.state)}`}
-                />
+                <SshConnectionDot state={connection.state} />
                 {t(`chat.contextBar.ssh.${connection.state}`)}
               </span>
             </DropdownMenuLabel>

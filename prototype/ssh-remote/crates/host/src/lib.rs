@@ -6,6 +6,7 @@ pub mod mcp;
 pub mod tools;
 
 pub use conn::{Auth, ConnError, ConnState, Connection, Secret, ServerSpec, Step};
+pub use mcp::tool_names;
 pub use tools::{Diff, Endpoint, Fact, FactStatus, Host, HostConfig, SessionInfo};
 
 /// 追加一行带时间的诊断日志。调用方保证内容不含密码、令牌、文件内容和命令输出。

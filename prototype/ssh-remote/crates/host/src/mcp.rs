@@ -54,8 +54,8 @@ async fn handle(State(host): State<Arc<Host>>, headers: HeaderMap, body: Bytes) 
                 "protocolVersion": params["protocolVersion"].as_str().unwrap_or("2025-06-18"),
                 "capabilities": { "tools": {} },
                 "serverInfo": { "name": "ora-remote", "version": env!("CARGO_PKG_VERSION") },
-                "instructions": format!("本会话的项目在服务器 {} 的 {}，不在本机。读写项目文件和执行命令一律用 remote_* 工具；内置工具只操作本机。",
-                    info.server, info.root),
+                "instructions": format!("本会话的项目在服务器 {} 的 {}，不在本机。读写项目文件和执行命令一律用 ora-remote 提供的工具；内置工具只操作本机。工具名必须与下面完全一致：{}。",
+                    info.server, info.root, tool_names().join("、")),
             })
         }
         "ping" => json!({}),
@@ -89,6 +89,16 @@ async fn handle(State(host): State<Arc<Host>>, headers: HeaderMap, body: Bytes) 
         }
     };
     Json(json!({ "jsonrpc": "2.0", "id": id, "result": result })).into_response()
+}
+
+/// 给 Agent 的说明用。有的 Agent 不把 MCP 工具名直接告诉模型，模型会猜；从定义里取，增删工具时不用另改说明。
+pub fn tool_names() -> Vec<String> {
+    tools()
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t["name"].as_str().map(Into::into))
+        .collect()
 }
 
 fn tools() -> Value {

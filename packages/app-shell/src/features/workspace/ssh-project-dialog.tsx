@@ -68,6 +68,25 @@ export function SshProjectDialog({
     step === "directory" ? connectionId : null,
     path,
   );
+  // While a name is still being typed the path does not exist yet, so look in the parent instead.
+  const typed = splitTypedPath(path);
+  const parent = useSshDirectory(
+    step === "directory" && directory.data?.error && typed !== null
+      ? connectionId
+      : null,
+    typed?.parent ?? "",
+  );
+  // An exact match exists but failed to open (for example, no permission): keep its own error.
+  const siblings =
+    typed !== null && parent.data?.path === typed.parent
+      ? parent.data.folders
+      : [];
+  const suggestions =
+    typed === null || siblings.includes(typed.name)
+      ? []
+      : siblings.filter((name) =>
+          name.toLowerCase().startsWith(typed.name.toLowerCase()),
+        );
 
   const runTest = (trustedFingerprint?: string) => {
     test.mutate(
@@ -265,24 +284,36 @@ export function SshProjectDialog({
               </Button>
             </div>
             <div className="h-52 overflow-y-auto rounded-md border p-1 text-xs">
-              {directory.data?.error ? (
+              {directory.data?.error && suggestions.length > 0 ? (
+                <>
+                  <p role="status" className="px-2 py-1 text-muted-foreground">
+                    {t("ssh.matchingFolders")}
+                  </p>
+                  {suggestions.map((name) => (
+                    <FolderButton
+                      key={name}
+                      name={name}
+                      onClick={() =>
+                        setPath(joinPath(typed?.parent ?? "/", name))
+                      }
+                    />
+                  ))}
+                </>
+              ) : directory.data?.error ? (
                 <p role="alert" className="p-2 text-destructive">
                   {directory.data.error}
                 </p>
               ) : (
                 <>
                   {directory.data?.folders.map((name) => (
-                    <button
+                    <FolderButton
                       key={name}
-                      type="button"
-                      className="flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left hover:bg-muted"
+                      name={name}
+                      // The previous listing stays visible while the next one loads.
                       onClick={() =>
-                        setPath(`${path.replace(/\/+$/, "")}/${name}`)
+                        setPath(joinPath(directory.data?.path ?? path, name))
                       }
-                    >
-                      <IconFolder className="size-3.5 text-muted-foreground" />
-                      {name}
-                    </button>
+                    />
                   ))}
                   {directory.data?.files.map((name) => (
                     <div
@@ -312,6 +343,7 @@ export function SshProjectDialog({
                 disabled={
                   connectionId === null ||
                   !directory.data ||
+                  directory.isPlaceholderData ||
                   directory.data.error !== null ||
                   create.isPending
                 }
@@ -333,6 +365,38 @@ export function SshProjectDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Appends one name to an absolute server path. */
+function joinPath(directory: string, name: string): string {
+  return `${directory.replace(/\/+$/, "")}/${name}`;
+}
+
+/** Splits a path at the name being typed; null when it is relative or ends in a slash. */
+function splitTypedPath(path: string): { parent: string; name: string } | null {
+  const slash = path.lastIndexOf("/");
+  const name = path.slice(slash + 1);
+  if (!path.startsWith("/") || name === "") return null;
+  return { parent: path.slice(0, slash) || "/", name };
+}
+
+function FolderButton({
+  name,
+  onClick,
+}: {
+  name: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="flex w-full items-center gap-2 rounded-sm px-2 py-1 text-left hover:bg-muted"
+      onClick={onClick}
+    >
+      <IconFolder className="size-3.5 text-muted-foreground" />
+      {name}
+    </button>
   );
 }
 

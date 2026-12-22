@@ -475,8 +475,11 @@ pub(crate) fn preamble(workspace_id: &WorkspaceId) -> Option<String> {
     // Bounded: a slow server must not hold the user's message back.
     let notes = rx.recv_timeout(Duration::from_secs(3)).unwrap_or_default();
     let (server, path) = (&target.spec.name, &target.path);
+    // Agents that expose MCP tools through a search step leave the model to guess names, and telling
+    // it to look them up made it guess a listing tool instead. The names come from the definitions.
+    let tools = ora_remote_host::tool_names().join("、");
     let mut text = format!(
-        "<remote_workspace>\n本会话的项目在 SSH 服务器 {server} 的 {path}，不在本机。读写项目文件、搜索和执行命令都用 ora-remote 的 remote_* 工具；内置工具只操作本机，本机当前目录是空的。服务器不能访问外网。\n"
+        "<remote_workspace>\n本会话的项目在 SSH 服务器 {server} 的 {path}，不在本机。读写项目文件、搜索和执行命令都用 MCP 服务器 ora-remote 提供的工具；内置工具只操作本机，本机当前目录是空的。ora-remote 的工具名必须与下面完全一致：{tools}。服务器不能访问外网。\n"
     );
     for (name, content) in notes {
         text += &format!("\n服务器上的 {name}：\n{content}\n");

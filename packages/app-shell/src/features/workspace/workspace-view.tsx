@@ -59,6 +59,7 @@ import { WindowControls } from "../../components/window-controls";
 import { isSelectedSkillRefusal } from "../chat/selected-skill-refusal";
 import { expandPromptRoleTokens } from "../chat/expand-prompt-role-tokens";
 import { SessionAgentBanner } from "../chat/session-agent-banner";
+import { SessionLocationBadge } from "../chat/session-location-badge";
 import { SessionMcpHealthBanner } from "../chat/session-mcp-health-banner";
 import {
   SessionHistoryNotices,
@@ -770,6 +771,9 @@ export function WorkspaceView({ userName }: WorkspaceViewProps) {
               </div>
             )}
           </DragRegion>
+          {session && project && (
+            <SessionLocationBadge projectId={project.id} />
+          )}
           <SessionUsageSlot sessionId={selection.sessionId} />
           <LocationActionsButton workspaceId={selectedWorkspaceId} />
           <SurfaceLauncher />
