@@ -12,6 +12,7 @@ import {
   IconArrowsExchange,
   IconArrowsMove,
   IconSearch,
+  IconServer,
   IconTerminal2,
   IconTool,
   IconTrash,
@@ -63,6 +64,7 @@ export function ToolCallBlock({
     tool.rawOutput !== undefined;
   const compactStatus = appearance === "timeline";
   const displayTitle = toolDisplayTitle(tool);
+  const remoteServer = remoteServerName(tool);
   const standaloneRail =
     appearance === "standalone" ? toolRailClass(tool.toolKind) : "";
   const summary = (
@@ -78,6 +80,12 @@ export function ToolCallBlock({
         </span>
       )}
       {displayTitle === null && <span className="min-w-0 flex-1" />}
+      {remoteServer !== undefined && (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-sky-500/10 px-1.5 py-0.5 text-[10px] text-sky-700 dark:text-sky-400">
+          <IconServer className="size-3" />
+          {remoteServer}
+        </span>
+      )}
       <ToolStatus
         status={tool.status}
         compact={compactStatus}
@@ -128,7 +136,11 @@ export function ToolCallBlock({
                   location.line === undefined || location.line === null
                     ? location.path
                     : `${location.path}:${location.line}`;
-                if (/[\\/]$/.test(location.path.trim())) {
+                if (
+                  // A server path must not open a file of the same name on this computer.
+                  remoteServer !== undefined ||
+                  /[\\/]$/.test(location.path.trim())
+                ) {
                   return (
                     <code
                       data-selectable
@@ -163,6 +175,17 @@ export function ToolCallBlock({
       </CollapsibleContent>
     </Collapsible>
   );
+}
+
+/** Names the SSH server a call ran on; absent for everything that ran on this computer. */
+function remoteServerName(tool: ChatToolCall): string | undefined {
+  const remote = tool.metadata?.["ora/remote"];
+  return typeof remote === "object" &&
+    remote !== null &&
+    "server" in remote &&
+    typeof remote.server === "string"
+    ? remote.server
+    : undefined;
 }
 
 /** Mirrors each tool category's icon accent on the standalone content rail. */

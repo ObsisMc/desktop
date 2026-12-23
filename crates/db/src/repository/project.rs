@@ -245,7 +245,7 @@ fn initial_workspace_state(
 ) -> (&'static str, &'static str, &'static str, Option<&str>) {
     match location {
         WorkspaceLocation::LocalFilesystem { .. } => ("active", "ready", "local_git", None),
-        WorkspaceLocation::Ssh { .. } => ("provisioning", "pending", "ssh", None),
+        WorkspaceLocation::Ssh { .. } => ("active", "ready", "ssh", None),
         WorkspaceLocation::RemoteTarget { plugin_id, .. } => {
             ("provisioning", "pending", "remote_target", Some(plugin_id))
         }

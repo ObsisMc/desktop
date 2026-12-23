@@ -102,6 +102,10 @@ pub(crate) fn resolve_cataloged_skill(skills_root: &Path, skill: Skill) -> Resol
 }
 
 impl SkillCatalogSource for DesktopSkillCatalog {
+    fn session_preamble(&self, workspace_id: &WorkspaceId) -> Option<String> {
+        crate::remote::preamble(workspace_id)
+    }
+
     fn skill_catalog(
         &self,
         _workspace_id: &WorkspaceId,

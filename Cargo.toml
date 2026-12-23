@@ -41,6 +41,8 @@ members = [
     "e2e",
     "xtask",
 ]
+# The prototype keeps its own workspace, lockfile and build profile.
+exclude = ["prototype/ssh-remote"]
 default-members = [
     "apps/ora-controller",
     "crates/controller-proto",
@@ -96,6 +98,8 @@ edition = "2024"
 rust-version = "1.95.0"
 
 [workspace.dependencies]
+# Prototype only (circus#2246): lives in its own workspace under prototype/.
+ora-remote-host = { path = "prototype/ssh-remote/crates/host" }
 # Internal
 ora-application = { path = "crates/application" }
 ora-acp = { path = "crates/acp" }

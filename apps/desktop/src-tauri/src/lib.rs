@@ -333,10 +333,18 @@ fn bootstrap_desktop(app: &tauri::AppHandle) -> Result<DesktopBootstrap, Desktop
 fn desktop_home_directory(
     app: &tauri::AppHandle,
 ) -> Result<std::path::PathBuf, DesktopBootstrapError> {
+    // Prototype only: keeps demo runs away from the user's real plugins.
+    if let Some(home) = std::env::var_os("ORA_HOME_DIR") {
+        return Ok(home.into());
+    }
     let user_home_directory = app
         .path()
         .home_dir()
         .map_err(DesktopBootstrapError::OraHomeDirectory)?;
+    // Prototype only: the test installer has its own identifier, so it must not touch `~/.ora`.
+    if app.config().identifier.ends_with(".sshprototype") {
+        return Ok(user_home_directory.join(".ora-ssh-prototype"));
+    }
     Ok(user_home_directory.join(ORA_HOME_DIRECTORY_NAME))
 }
 

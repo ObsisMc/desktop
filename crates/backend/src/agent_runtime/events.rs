@@ -139,6 +139,14 @@ pub(crate) fn turn_attention_kind(record: &HistoryRecord) -> Option<AttentionKin
 impl<U: UnpublishedWorkflowSessions, O: SessionOwners> RuntimeEvents
     for DesktopRuntimeEvents<U, O>
 {
+    fn enrich_update(
+        &self,
+        session_id: &SessionId,
+        update: &mut agent_client_protocol_schema::v1::SessionUpdate,
+    ) {
+        crate::remote::enrich_update(session_id, update);
+    }
+
     fn session_title_updated(&self, session_id: &SessionId) {
         self.app_events.try_publish(AppEvent::SessionTitleUpdated {
             session_id: session_id.to_string(),

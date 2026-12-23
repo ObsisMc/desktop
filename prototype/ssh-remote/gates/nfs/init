@@ -1,0 +1,8 @@
+#!/bin/bash
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root
+mkdir -p /proc /sys /dev; mount -t proc proc /proc; mount -t sysfs sys /sys; mount -t devtmpfs dev /dev; mkdir -p /dev/pts /dev/shm /w; mount -t tmpfs tmpfs /run; mount -t tmpfs tmpfs /tmp; chmod 1777 /tmp
+hostname gate-vm; ip link set lo up
+for m in virtio_pci virtio_mmio 9pnet_virtio 9p; do modprobe $m 2>/dev/null; done
+mount -t 9p -o trans=virtio,version=9p2000.L w /w
+bash /w/run.sh > /w/out.log 2>&1; echo "exit $?" >> /w/out.log; sync
+echo o > /proc/sysrq-trigger; sleep 5

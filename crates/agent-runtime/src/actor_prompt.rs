@@ -212,6 +212,15 @@ impl<H: AgentRuntimeHost> RuntimeActor<H> {
             self.finish_unsent_prompt(channel, &end_report, &events, &mut followers);
             return;
         }
+        // `None` means the agent has no prior context: first turn, cold restore, or compaction.
+        let preamble = self
+            .announced_skills
+            .is_none()
+            .then(|| {
+                self.skill_catalog
+                    .session_preamble(&self.session.workspace_id)
+            })
+            .flatten();
         let (blocks, catalog_commit) = match self
             .skill_catalog
             .skill_catalog(&self.session.workspace_id)
@@ -245,6 +254,10 @@ impl<H: AgentRuntimeHost> RuntimeActor<H> {
                 );
                 (blocks, None)
             }
+        };
+        let blocks = match preamble {
+            Some(text) => crate::skill_catalog::insert_catalog_block(blocks, text, prefix_len),
+            None => blocks,
         };
         let agent_session_id = self.provider_session_id().to_string();
         let mut request = PromptRequest::new(agent_session_id.clone(), blocks);
@@ -461,7 +474,10 @@ impl<H: AgentRuntimeHost> RuntimeActor<H> {
                 }
             };
             match input {
-                ActiveInput::Event(SessionEvent::Update(update, arrived)) => {
+                ActiveInput::Event(SessionEvent::Update(mut update, arrived)) => {
+                    // Before liveness: a remote command must be seen as `execute`, like a local one.
+                    self.events
+                        .enrich_update(&self.session.id, &mut update.update);
                     saw_output |= produced_output(&update.update);
                     // Record before forwarding: a client that drops mid-turn must not also cost
                     // the durable record of what the provider produced.

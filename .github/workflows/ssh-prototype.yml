@@ -1,0 +1,124 @@
+# Prototype only (circus#2246): builds a side-by-side Windows test installer, and checks the
+# prototype's SSH login with the real Windows OpenSSH client against a Linux sshd running in WSL.
+name: ssh-prototype
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [proto/2246-ssh-remote]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ssh-prototype-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-login:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      WSL_UTF8: "1"
+    steps:
+      - uses: actions/checkout@v6
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version-file: .deno-version
+      - name: Build the prototype tools
+        run: deno run -A prototype/ssh-remote/scripts/build.ts
+      - name: Start a Linux SSH server in WSL
+        shell: pwsh
+        run: |
+          $rootfs = "$env:RUNNER_TEMP\ubuntu.tar.gz"
+          $base = "https://cdimage.ubuntu.com/ubuntu-base/releases/22.04/release"
+          $name = "ubuntu-base-22.04.5-base-amd64.tar.gz"
+          curl.exe -fsSL --retry 3 -o $rootfs "$base/$name"
+          $sums = curl.exe -fsSL --retry 3 "$base/SHA256SUMS"
+          $hash = (Get-FileHash $rootfs -Algorithm SHA256).Hash.ToLower()
+          if (-not ($sums | Select-String -SimpleMatch $hash)) { throw "rootfs checksum mismatch" }
+          wsl.exe --import server "$env:RUNNER_TEMP\server" $rootfs --version 1
+          if ($LASTEXITCODE) { throw "wsl import failed" }
+
+          $keys = "$env:RUNNER_TEMP\keys"
+          New-Item -ItemType Directory $keys | Out-Null
+          ssh-keygen -q -t ed25519 -N '""' -f "$keys\plain"
+          ssh-keygen -q -t ed25519 -N "ci phrase" -f "$keys\locked"
+          [IO.File]::WriteAllText("$keys\phrase", "ci phrase")
+          [IO.File]::WriteAllText("$keys\password", [guid]::NewGuid().ToString("N"))
+          [IO.File]::WriteAllText("$keys\wrong", "wrong")
+
+          $setup = @'
+          set -e
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends openssh-server >/dev/null
+          useradd -m -s /bin/bash dev
+          printf 'dev:%s' "$(cat "$1/password")" | chpasswd
+          install -d -m 700 -o dev -g dev /home/dev/.ssh
+          cat "$1/plain.pub" "$1/locked.pub" | tr -d '\r' > /home/dev/.ssh/authorized_keys
+          chown dev:dev /home/dev/.ssh/authorized_keys
+          chmod 600 /home/dev/.ssh/authorized_keys
+          mkdir -p /run/sshd
+          printf 'Port 2222\nPasswordAuthentication yes\nUsePAM no\n' > /etc/ssh/sshd_config
+          '@
+          [IO.File]::WriteAllText("$keys\setup.sh", $setup.Replace("`r", ""))
+          $linux = (wsl.exe -d server -- wslpath -a ($keys.Replace("\", "/"))).Trim()
+          wsl.exe -d server -- sh "$linux/setup.sh" $linux
+          if ($LASTEXITCODE) { throw "server setup failed" }
+          Start-Process wsl.exe -ArgumentList "-d server -- /usr/sbin/sshd -D -e" -WindowStyle Hidden
+          foreach ($i in 1..30) {
+            if (Test-NetConnection 127.0.0.1 -Port 2222 -InformationLevel Quiet -WarningAction SilentlyContinue) { break }
+            Start-Sleep 1
+          }
+          "KEYS=$keys" >> $env:GITHUB_ENV
+      - name: Log in from Windows
+        shell: pwsh
+        run: |
+          (Get-Command ssh).Source; ssh -V
+          $smoke = "prototype/ssh-remote/scripts/smoke.py"
+          $common = "--host", "127.0.0.1", "--port", "2222", "--user", "dev"
+          $failed = 0
+          function Check($title, [string[]]$more) {
+            Write-Host "== $title"
+            python $smoke @common @more
+            if ($LASTEXITCODE) { $script:failed++ }
+          }
+          Check "密钥" @("--key", "$env:KEYS\plain")
+          Check "带口令的密钥" @("--key", "$env:KEYS\locked", "--secret-file", "$env:KEYS\phrase")
+          Check "密码" @("--password", "--secret-file", "$env:KEYS\password")
+          Check "错误的密码" @("--password", "--secret-file", "$env:KEYS\wrong", "--expect-fail", "密码错误")
+          exit $failed
+
+  windows-installer:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - uses: arduino/setup-task@v3.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version-file: .deno-version
+          cache: true
+      - name: Install Rust toolchain
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustc --version
+        shell: bash
+      - uses: Swatinem/rust-cache@v2
+      - run: deno install --frozen
+      - run: deno run -A prototype/ssh-remote/scripts/build.ts
+      - run: deno run -A prototype/ssh-remote/scripts/configure-installer.ts
+      - name: Build the installer
+        shell: bash
+        env:
+          RG_VERSION: 15.2.0
+        run: deno run -A scripts/package-desktop.ts
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ora-ssh-prototype-windows
+          if-no-files-found: error
+          path: target/release/bundle/nsis/*.exe

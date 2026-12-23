@@ -13,6 +13,7 @@ import {
 } from "@ora/ui";
 import { IconTrash } from "@tabler/icons-react";
 import { EntityDialog, type EntityField } from "./entity-dialog";
+import { SshProjectDialog } from "./ssh-project-dialog";
 import { RunWorkflowDialog } from "../workflow-run/run-workflow-dialog";
 import {
   useCreateProject,
@@ -50,7 +51,11 @@ export function WorkspaceDialogs() {
   const deleteTarget = useUiStore((s) => s.deleteTarget);
   const setDeleteTarget = useUiStore((s) => s.setDeleteTarget);
   const runWorkflowDialog = dialog?.kind === "runWorkflow" ? dialog : null;
-  const entityDialog = dialog && dialog.kind !== "runWorkflow" ? dialog : null;
+  const sshDialog = dialog?.kind === "sshProject" ? dialog : null;
+  const entityDialog =
+    dialog && dialog.kind !== "runWorkflow" && dialog.kind !== "sshProject"
+      ? dialog
+      : null;
 
   return (
     <>
@@ -58,6 +63,12 @@ export function WorkspaceDialogs() {
         <WorkspaceEntityDialog
           dialog={entityDialog}
           onOpenChange={(open) => !open && setDialog(null)}
+        />
+      )}
+      {sshDialog && (
+        <SshProjectDialog
+          connection={sshDialog.connection}
+          onClose={() => setDialog(null)}
         />
       )}
       <RunWorkflowDialog
@@ -199,7 +210,7 @@ function WorkspaceEntityDialog({
   dialog,
   onOpenChange,
 }: {
-  dialog: Exclude<DialogState, { kind: "runWorkflow" }>;
+  dialog: Exclude<DialogState, { kind: "runWorkflow" | "sshProject" }>;
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();

@@ -96,10 +96,15 @@ export function createContractsClient(transport: ContractTransport): ContractsCl
     },
     project: {
       create: (request, options) => executeOperation("createProject", request, transport, options),
+      createSsh: (request, options) => executeOperation("createSshProject", request, transport, options),
       delete: (request, options) => executeOperation("deleteProject", request, transport, options),
+      disconnectSsh: (request, options) => executeOperation("disconnectSsh", request, transport, options),
       get: (request, options) => executeOperation("getProject", request, transport, options),
       list: (request, options) => executeOperation("listProjects", request, transport, options),
       listBranches: (request, options) => executeOperation("listProjectBranches", request, transport, options),
+      listSshConnections: (request, options) => executeOperation("listSshConnections", request, transport, options),
+      listSshDirectory: (request, options) => executeOperation("listSshDirectory", request, transport, options),
+      testSsh: (request, options) => executeOperation("testSshConnection", request, transport, options),
       update: (request, options) => executeOperation("updateProject", request, transport, options),
     },
     proxy: {

@@ -1,0 +1,91 @@
+/w/locks-setup.sh: line 26: echo: write error: Resource busy
+== 第一台
+6.12.120-0-virt
+10.9.0.1:/export/v4 /mnt/v4 nfs4 rw,relatime,vers=4.2,rsize=262144,wsize=262144,namlen=255,hard,proto=tcp,timeo=600,retrans=2,sec=sys,clientaddr=10.9.0.1,local_lock=none,addr=10.9.0.1 0 0
+10.9.0.1:/export/v3 /mnt/v3 nfs rw,relatime,vers=3,rsize=262144,wsize=262144,namlen=255,hard,proto=tcp,timeo=600,retrans=2,sec=sys,mountaddr=10.9.0.1,mountvers=3,mountport=49469,mountproto=udp,local_lock=none,addr=10.9.0.1 0 0
+10.9.0.1:/export/v3n /mnt/v3n nfs rw,relatime,vers=3,rsize=262144,wsize=262144,namlen=255,hard,nolock,proto=tcp,timeo=600,retrans=2,sec=sys,mountaddr=10.9.0.1,mountvers=3,mountport=49469,mountproto=udp,local_lock=all,addr=10.9.0.1
+10.9.0.1:/export/loc /mnt/loc nfs rw,relatime,vers=3,rsize=262144,wsize=262144,namlen=255,hard,proto=tcp,timeo=600,retrans=2,sec=sys,mountaddr=10.9.0.1,mountvers=3,mountport=49469,mountproto=udp,local_lock=flock,addr=10.9.0.1 0 0
+10.9.0.1:/export/soft /mnt/soft nfs4 rw,relatime,vers=4.2,rsize=262144,wsize=262144,namlen=255,soft,proto=tcp,timeo=20,retrans=1,sec=sys,clientaddr=10.9.0.1,local_lock=none,addr=10.9.0.1 0 0
+//10.9.0.1/g /mnt/smb cifs rw,relatime,vers=3.1.1,cache=strict,upcall_target=app,username=dev,uid=1000,forceuid,gid=1000,forcegid,addr=10.9.0.1,file_mode=0755,dir_mode=0755,soft,nounix,serverino,mapposix,reparse=nfs,rsize=4194304,
+//10.9.0.1/n /mnt/smbn cifs rw,relatime,vers=3.1.1,cache=strict,upcall_target=app,username=dev,uid=1000,forceuid,gid=1000,forcegid,addr=10.9.0.1,file_mode=0755,dir_mode=0755,soft,nounix,serverino,mapposix,nobrl,reparse=nfs,rsize=4
+== 第二台
+gate-c2
+10.9.0.1:/export/v4 /mnt/v4 nfs4
+10.9.0.1:/export/v3 /mnt/v3 nfs
+10.9.0.1:/export/v3n /mnt/v3n nfs
+10.9.0.1:/export/loc /mnt/loc nfs
+10.9.0.1:/export/soft /mnt/soft nfs4
+//10.9.0.1/g /mnt/smb cifs
+//10.9.0.1/n /mnt/smbn cifs
+10.9.0.1:/export/v4 /mnt/v4 nfs4
+10.9.0.1:/export/v3 /mnt/v3 nfs
+10.9.0.1:/export/v3n /mnt/v3n nfs
+10.9.0.1:/export/loc /mnt/loc nfs
+10.9.0.1:/export/soft /mnt/soft nfs4
+//10.9.0.1/g /mnt/smb cifs
+//10.9.0.1/n /mnt/smbn cifs
+== v4
+  探测：{'error': None, 'fs': 'nfs4', 'scope': 'shared'}
+  同机第二个进程：blocked
+  另一台机器：blocked
+  持有者 kill -9 后多久拿到（秒）：None
+  持有者 kill -9 后多久拿到（秒）：[0.31, 0.3]
+  阻塞式等锁：持有者 8 秒后退出，另一方又过多久拿到（秒）：22.3
+  持锁计数：100/100
+  同一编号同时到达两台：{'执行次数分布（个数 次数）': ['20', '1'], '出错': [], '新连接接管后旧执行器再启动': 'stale_epoch'}
+== v3
+  探测：{'error': None, 'fs': 'nfs', 'scope': 'shared'}
+  同机第二个进程：blocked
+  另一台机器：blocked
+  持有者 kill -9 后多久拿到（秒）：None
+  持有者 kill -9 后多久拿到（秒）：[0.23, 0.24]
+  阻塞式等锁：持有者 8 秒后退出，另一方又过多久拿到（秒）：22.8
+  持锁计数：100/100
+  同一编号同时到达两台：{'执行次数分布（个数 次数）': ['20', '1'], '出错': [], '新连接接管后旧执行器再启动': 'stale_epoch'}
+== v3n
+  探测：{'error': None, 'fs': 'nfs', 'scope': 'this_machine'}
+  同机第二个进程：blocked
+  另一台机器：got
+  持有者 kill -9 后多久拿到（秒）：None
+  持有者 kill -9 后多久拿到（秒）：[0.23, 0.16]
+  阻塞式等锁：持有者 8 秒后退出，另一方又过多久拿到（秒）：0.0
+  持锁计数：3/100
+  同一编号同时到达两台：{'执行次数分布（个数 次数）': ['20', '1'], '出错': ['io：操作记录：File exists (os error 17)', 'not_found：操作记录：No such file or directory (os error 2)'], '新连接接管后旧执行器再启动': 'stale_epoch'}
+== loc
+  探测：{'error': None, 'fs': 'nfs', 'scope': 'this_machine'}
+  同机第二个进程：blocked
+  另一台机器：got
+  持有者 kill -9 后多久拿到（秒）：None
+  持有者 kill -9 后多久拿到（秒）：[0.21, 0.16]
+  阻塞式等锁：持有者 8 秒后退出，另一方又过多久拿到（秒）：0.0
+  持锁计数：8/100
+  同一编号同时到达两台：{'执行次数分布（个数 次数）': ['20', '1'], '出错': ['io：操作记录：File exists (os error 17)', 'not_found：操作记录：No such file or directory (os error 2)'], '新连接接管后旧执行器再启动': 'stale_epoch'}
+== smb
+  探测：{'error': 'Permission denied (os error 13)', 'fs': 'cifs', 'scope': 'unsupported'}
+  同机第二个进程：error [Errno 13] Permission denied
+  另一台机器：error [Errno 13] Permission denied
+    try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); break
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied
+  持有者 kill -9 后多久拿到（秒）：None
+  持有者 kill -9 后多久拿到（秒）：[0.18, 0.18]
+  阻塞式等锁：持有者 8 秒后退出，另一方又过多久拿到（秒）：0.1
+  持锁计数：27/100
+  同一编号同时到达两台：{'执行次数分布（个数 次数）': ['20', '1'], '出错': ['lock_failed：/mnt/smb/.ora-remote/clients/gate 所在的位置不能可靠加锁：Permission denied (os error 13)'], '新连接接管后旧执行器再启动': 'stale_epoch'}
+== smbn
+  探测：{'error': None, 'fs': 'cifs', 'scope': 'this_machine'}
+  同机第二个进程：blocked
+  另一台机器：got
+  持有者 kill -9 后多久拿到（秒）：None
+  持有者 kill -9 后多久拿到（秒）：[0.25, 0.18]
+  阻塞式等锁：持有者 8 秒后退出，另一方又过多久拿到（秒）：0.0
+  持锁计数：36/100
+  同一编号同时到达两台：{'执行次数分布（个数 次数）': ['20', '1'], '出错': ['io：操作记录：File exists (os error 17)', 'not_found：操作记录：No such file or directory (os error 2)'], '新连接接管后旧执行器再启动': 'stale_epoch'}
+== ext4
+  探测：{'error': None, 'fs': 'rootfs', 'scope': 'local'}
+  同机第二个进程：blocked
+  另一台机器：—
+  持有者 kill -9 后多久拿到（秒）：[-0.08]
+  阻塞式等锁：持有者 8 秒后退出，另一方又过多久拿到（秒）：0.0
+  持锁计数：50/50
+exit 0

@@ -33,4 +33,29 @@ pub(super) const BINDINGS: &[Binding] = &[
         handler: "commands::project::delete_project",
         permission: Permission::MainWebview,
     },
+    Binding::Unary {
+        operation: "testSshConnection",
+        handler: "commands::project::test_ssh_connection",
+        permission: Permission::MainWebview,
+    },
+    Binding::Unary {
+        operation: "listSshDirectory",
+        handler: "commands::project::list_ssh_directory",
+        permission: Permission::MainWebview,
+    },
+    Binding::Unary {
+        operation: "createSshProject",
+        handler: "commands::project::create_ssh_project",
+        permission: Permission::MainWebview,
+    },
+    Binding::Unary {
+        operation: "listSshConnections",
+        handler: "commands::project::list_ssh_connections",
+        permission: Permission::MainWebview,
+    },
+    Binding::Unary {
+        operation: "disconnectSsh",
+        handler: "commands::project::disconnect_ssh",
+        permission: Permission::MainWebview,
+    },
 ];
