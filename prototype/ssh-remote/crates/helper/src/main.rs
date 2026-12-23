@@ -3,6 +3,7 @@
 //! - `supervise <操作目录>`：监护一条命令，与 SSH 连接无关。
 mod files;
 mod ops;
+mod probe;
 mod proc;
 mod supervise;
 
@@ -22,8 +23,13 @@ fn main() {
         Some("serve") => serve(),
         // 引导脚本用它确认目录允许运行程序。
         Some("version") => println!("{PROTOCOL_VERSION}"),
+        // 不登录也能单独运行，验证用。
+        Some("probe") => {
+            let dir = args.get(2).map_or_else(|| std::env::var("HOME").unwrap_or_default(), Clone::clone);
+            println!("{}", json!({ "logout": probe::logout(), "lock": probe::lock(std::path::Path::new(&dir)) }));
+        }
         _ => {
-            eprintln!("用法：ora-remote-helper serve | supervise <dir>");
+            eprintln!("用法：ora-remote-helper serve | supervise <dir> | probe [dir]");
             std::process::exit(2);
         }
     }

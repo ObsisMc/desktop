@@ -1,0 +1,5 @@
+KillUserProcesses=no → "logout":{"in_session":true,"kills":false,"setting":false}
+KillUserProcesses=yes → "logout":{"in_session":true,"kills":true,"setting":true}
+KillUserProcesses=yes\nKillExcludeUsers=root dev → "logout":{"in_session":true,"kills":false,"setting":false}
+KillUserProcesses=yes\nKillOnlyUsers=ops → "logout":{"in_session":true,"kills":false,"setting":false}
+没有 logind 的服务器 → "logout":{"in_session":false,"kills":null,"setting":null}

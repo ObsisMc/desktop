@@ -1,0 +1,52 @@
+
+==== KillUserProcesses=yes ====
+['vm：已连接，Debian GNU/Linux 12 (bookworm)，刚上传执行器']
+普通账号能不能看出来：
+[vm:/home/dev] 退出码 0
+--- stdout ---
+0::/user.slice/user-1000.slice/session-3789.scope
+b true
+as 0
+as 0
+Linger=no
+
+
+-- 1. 强制断开 ssh，命令运行中
+断开前：[(True, 3), (True, 3), (True, 3)]（命令在不在，监护进程总数）
+断开 4 秒后：[(False, 1), (False, 1), (True, 1)]
+重连后查 普通命令（断开后 4 秒）：'[vm:/home/dev] 没有做完：断线或关机时被服务器终止，退出码 143\n--- stdout ---\nbegin\n'
+重连后查 限时 15 秒的命令（断开后 4 秒）：'[vm:/home/dev] 没有做完：断线或关机时被服务器终止，退出码 143'
+重连后查 忽略终止信号、限时 30 秒的命令（断开后 6 秒）：'[vm:/home/dev] 没有做完：断线或关机时被服务器终止，退出码 137'
+普通命令写了 9 行（完整应为 41 行）
+忽略终止信号的命令：断开后约 6 秒已不在，写了 11 行
+logind 日志：
+Starting session: command for dev from 172.17.0.1 port 44004 id 0
+Connection closed by 172.17.0.1 port 44004
+Close session: user dev from 172.17.0.1 port 44004 id 0
+Transferred: sent 6568, received 2338772 bytes
+Closing connection to 172.17.0.1 port 44004
+pam_unix(sshd:session): session closed for user dev
+Stopping session-3789.scope - Session 3789 of User dev...
+Started session-3791.scope - Session 3791 of User dev.
+Starting session: command for dev from 172.17.0.1 port 48794 id 0
+session-3789.scope: Deactivated successfully.
+Stopped session-3789.scope - Session 3789 of User dev.
+Removed session 3789.
+
+-- 2. 退出 Ora（正常关闭连接）
+关闭 4 秒后：(False, 0)
+关闭 24 秒后（已过 20 秒时限）：(False, 0)，写了 3 行
+
+-- 3. 断网一分钟再恢复（ssh 收不到断开通知）
+断网 18 秒：(True, 1)，连接状态 ready
+断网 36 秒：(True, 1)，连接状态 reconnecting
+断网 54 秒：(True, 1)，连接状态 reconnecting
+断网 72 秒：(True, 1)，连接状态 reconnecting
+恢复网络 0 秒：(True, 1)，连接状态 reconnecting
+恢复网络 14 秒：(False, 0)，连接状态 ready
+恢复后查：'[vm:/home/dev] 没有做完：断线或关机时被服务器终止，退出码 143'
+
+-- 4. 换成交给 systemd 的用户管理器（ADR 已否决的做法，只看边界）
+没有开启 linger：退出前 1 个进程，退出 Ora 25 秒后 0 个
+普通账号自己开启：'[vm:/home/dev] 退出码 0\n--- stdout ---\nLinger=no\n\n--- stderr ---\nCould not enable linger: Access denied\n'
+开启 linger：退出前 1 个进程，退出 Ora 25 秒后 0 个

@@ -427,7 +427,7 @@ impl Call<'_> {
 
     /// 有副作用的请求只发一次。断线后按编号查询，绝不重发。
     async fn dispatch(&self, op: &str, method: &str, params: Value) -> Result<Value, RpcError> {
-        let not_run = |e: RpcError| RpcError::new(&e.code, format!("{}。这次操作没有执行，也没有在本机执行。", e.message));
+        let not_run = |e: RpcError| RpcError::new(&e.code, format!("{}。这次操作没有执行，也没有在本机执行。项目只在服务器上；本机即使有同名路径，也是另一份文件，不要改它来代替。请告诉用户服务器连不上，等恢复后再做。", e.message));
         let live = self.s.conn.ready(self.deadline).await.map_err(not_run)?;
         // 先记"已派发"，再发送。
         let log = |status: &str| {
@@ -488,7 +488,12 @@ impl Call<'_> {
             }
             OpPhase::Exited => format!("退出码 {}", state.exit_code.unwrap_or(-1)),
             OpPhase::Terminated => {
-                let why = if state.reason.as_deref() == Some("timeout") { "超时，已终止" } else { "已终止" };
+                let why = match state.reason.as_deref() {
+                    Some("timeout") => "超时，已终止",
+                    // 登出时清理进程的服务器，或服务器正在关机。
+                    Some("system") => "没有做完：断线或关机时被服务器终止",
+                    _ => "已终止",
+                };
                 format!("{why}，退出码 {}", state.exit_code.unwrap_or(-1))
             }
             OpPhase::Failed => return Err(RpcError::new("remote_exec_failed", state.reason.unwrap_or_default())),

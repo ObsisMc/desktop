@@ -9,7 +9,6 @@ use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fs::{DirBuilder, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
-use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::process::CommandExt;
@@ -146,8 +145,18 @@ impl Store {
         let file = OpenOptions::new()
             .create(true).truncate(false).write(true).mode(0o600)
             .open(self.dir.join("lock")).map_err(internal)?;
-        // SAFETY: fd 有效；文件关闭时自动解锁。
-        unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) };
+        // 不用阻塞式加锁：NFSv4 客户端等锁时逐步拉长间隔，对方放开后可能还要等二十多秒。
+        // 出错也不能往下走（没有锁服务、服务端断开），否则等于没有锁。
+        let limit = Instant::now() + Duration::from_secs(10);
+        while let Err(e) = crate::probe::flock(&file, libc::LOCK_EX | libc::LOCK_NB) {
+            if e.kind() != std::io::ErrorKind::WouldBlock {
+                return Err(RpcError::new("lock_failed", format!("{} 所在的位置不能可靠加锁：{e}", self.dir.display())));
+            }
+            if Instant::now() > limit {
+                return Err(RpcError::new("lock_busy", "等锁超时，另一个执行器还没有放开"));
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
         Ok(file)
     }
 

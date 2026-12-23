@@ -45,7 +45,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             ssh_program: "ssh".into(),
             ssh_config: Some(if cfg!(windows) { "NUL" } else { "/dev/null" }.into()),
         },
-        call_budget: Duration::from_secs(45),
+        // 验证"连不上时会怎样"用得着短一点的等待。
+        call_budget: Duration::from_secs(std::env::var("ORA_CALL_BUDGET").ok().and_then(|v| v.parse().ok()).unwrap_or(45)),
     })
     .await?;
     for server in &config.servers {

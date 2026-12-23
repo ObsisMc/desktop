@@ -57,6 +57,7 @@ Agent 和模型调用留在本机（A），读写文件和执行命令发生在�
 | `server-b/`                                                    | 测试服务器镜像和有一个 bug 的示例项目                 |
 | `scripts/verify.py`                                            | 自动验证                                              |
 | `scripts/smoke.py`                                             | 在任何电脑上检查登录、执行命令和断线重连              |
+| `gates/`                                                       | 补测的三项门禁：脚本和记录，结论见 [门禁补测.md](门禁补测.md) |
 | 仓库里的 `crates/backend/src/remote*`、`packages/app-shell` 等 | Ora 界面接入                                          |
 
 ## 没有做

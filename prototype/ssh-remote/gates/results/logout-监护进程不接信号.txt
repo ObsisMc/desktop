@@ -1,0 +1,76 @@
+
+==== KillUserProcesses=no ====
+['vm：已连接，Debian GNU/Linux 12 (bookworm)，刚上传执行器']
+普通账号能不能看出来：
+[vm:/home/dev] 退出码 0
+--- stdout ---
+0::/user.slice/user-1000.slice/session-3784.scope
+b false
+as 0
+as 0
+Linger=no
+
+
+-- 1. 强制断开 ssh，命令运行中
+断开前：[(True, 3), (True, 3), (True, 3)]（命令在不在，监护进程总数）
+断开 4 秒后：[(True, 3), (True, 3), (True, 3)]
+重连后查 普通命令（断开后 33 秒）：'[vm:/home/dev] 退出码 3\n--- stdout ---\nbegin\nend\n'
+重连后查 限时 15 秒的命令（断开后 33 秒）：'[vm:/home/dev] 超时，已终止，退出码 130'
+重连后查 忽略终止信号、限时 30 秒的命令（断开后 33 秒）：'[vm:/home/dev] 超时，已终止，退出码 137'
+普通命令写了 41 行（完整应为 41 行）
+忽略终止信号的命令：断开后约 33 秒已不在，写了 36 行
+logind 日志：
+Starting session: command for dev from 172.17.0.1 port 45692 id 0
+Connection closed by 172.17.0.1 port 45692
+Close session: user dev from 172.17.0.1 port 45692 id 0
+Transferred: sent 7488, received 2336552 bytes
+Closing connection to 172.17.0.1 port 45692
+pam_unix(sshd:session): session closed for user dev
+Session 3784 logged out. Waiting for processes to exit.
+Started session-3786.scope - Session 3786 of User dev.
+Starting session: command for dev from 172.17.0.1 port 56268 id 0
+session-3784.scope: Deactivated successfully.
+session-3784.scope: Consumed 1.215s CPU time.
+Removed session 3784.
+
+-- 2. 退出 Ora（正常关闭连接）
+关闭 4 秒后：(True, 1)
+关闭 24 秒后（已过 20 秒时限）：(False, 0)，写了 20 行
+
+==== KillUserProcesses=yes ====
+['vm：已连接，Debian GNU/Linux 12 (bookworm)，刚上传执行器']
+普通账号能不能看出来：
+[vm:/home/dev] 退出码 0
+--- stdout ---
+0::/user.slice/user-1000.slice/session-3787.scope
+b true
+as 0
+as 0
+Linger=no
+
+
+-- 1. 强制断开 ssh，命令运行中
+断开前：[(True, 3), (True, 3), (True, 3)]（命令在不在，监护进程总数）
+断开 4 秒后：[(False, 0), (False, 0), (True, 0)]
+重连后查 普通命令（断开后 4 秒）：'[vm:/home/dev] 结果未知：监护进程已不在，没有留下退出码\n--- stdout ---\nbegin\n'
+重连后查 限时 15 秒的命令（断开后 4 秒）：'[vm:/home/dev] 结果未知：监护进程已不在，没有留下退出码'
+重连后查 忽略终止信号、限时 30 秒的命令（断开后 60 秒）：'[vm:/home/dev] 结果未知：监护进程已不在，没有留下退出码\n命令留下的后台进程仍在运行：[502, 27272]，可用 remote_stop d4f45e408cee4212 终止'
+普通命令写了 9 行（完整应为 41 行）
+忽略终止信号的命令：断开后约 91 秒已不在，写了 95 行
+logind 日志：
+Transferred: sent 7388, received 2336532 bytes
+Closing connection to 172.17.0.1 port 60658
+pam_unix(sshd:session): session closed for user dev
+Stopping session-3787.scope - Session 3787 of User dev...
+Started session-3788.scope - Session 3788 of User dev.
+Starting session: command for dev from 172.17.0.1 port 53148 id 0
+session-3787.scope: Stopping timed out. Killing.
+session-3787.scope: Killing process 502 (bash) with signal SIGKILL.
+session-3787.scope: Killing process 27391 (sleep) with signal SIGKILL.
+session-3787.scope: Failed with result 'timeout'.
+Stopped session-3787.scope - Session 3787 of User dev.
+Removed session 3787.
+
+-- 2. 退出 Ora（正常关闭连接）
+关闭 4 秒后：(False, 0)
+关闭 24 秒后（已过 20 秒时限）：(False, 0)，写了 3 行

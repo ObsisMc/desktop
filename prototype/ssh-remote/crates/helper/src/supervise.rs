@@ -6,9 +6,22 @@ use std::fs::File;
 use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+/// 系统要求退出：登出时清理进程的服务器，或关机。
+static ASKED: AtomicBool = AtomicBool::new(false);
+
+extern "C" fn asked(_: i32) {
+    ASKED.store(true, Ordering::Relaxed);
+}
+
 pub fn run(dir: &Path) {
+    // 不接信号的话，监护进程会和命令同时死，留不下结果；接住后先记下原因再退出。
+    // SAFETY: 处理函数只写一个原子变量。
+    for signal in [libc::SIGTERM, libc::SIGHUP] {
+        unsafe { libc::signal(signal, asked as extern "C" fn(i32) as libc::sighandler_t) };
+    }
     let state_path = dir.join("state.json");
     let mut state: OpState = read_json(&state_path).expect("state.json");
     let spec: CommandSpec = read_json(&dir.join("spec.json")).expect("spec.json");
@@ -48,6 +61,10 @@ pub fn run(dir: &Path) {
     let mut stopping: Option<(Instant, &str)> = None;
     let mut step = 0;
     loop {
+        // 放在回收之前：命令可能和监护进程同时收到信号，先认出原因，才不会记成它自己退出。
+        if stopping.is_none() && ASKED.load(Ordering::Relaxed) {
+            stopping = Some((Instant::now(), "system"));
+        }
         // 回收所有子进程，包括被收养的；主命令的退出状态单独记下。
         loop {
             let mut status = 0;

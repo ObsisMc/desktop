@@ -46,7 +46,7 @@ pub fn env_info() -> Value {
     json!({
         "os": os, "arch": std::env::consts::ARCH, "hostname": uts("/proc/sys/kernel/hostname"),
         "home": std::env::var("HOME").ok(), "shell": std::env::var("SHELL").ok(),
-        "user": std::env::var("USER").ok(),
+        "user": std::env::var("USER").ok(), "logout": crate::probe::logout(),
     })
 }
 

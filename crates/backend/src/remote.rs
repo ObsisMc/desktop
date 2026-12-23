@@ -476,7 +476,7 @@ pub(crate) fn preamble(workspace_id: &WorkspaceId) -> Option<String> {
     let notes = rx.recv_timeout(Duration::from_secs(3)).unwrap_or_default();
     let (server, path) = (&target.spec.name, &target.path);
     let mut text = format!(
-        "<remote_workspace>\n本会话的项目在 SSH 服务器 {server} 的 {path}，不在本机。读写项目文件、搜索和执行命令都用 ora-remote 的 remote_* 工具；内置工具只操作本机，本机当前目录是空的。服务器不能访问外网。\n"
+        "<remote_workspace>\n本会话的项目在 SSH 服务器 {server} 的 {path}，不在本机。读写项目文件、搜索和执行命令都用 ora-remote 的 remote_* 工具；内置工具只操作本机，本机当前目录是空的。本机即使有同名路径，也是另一份文件；服务器连不上时告诉用户并等待恢复，不要改本机的文件来代替。服务器不能访问外网。\n"
     );
     for (name, content) in notes {
         text += &format!("\n服务器上的 {name}：\n{content}\n");
