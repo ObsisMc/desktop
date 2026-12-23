@@ -720,10 +720,12 @@ describe("WorkspaceView", () => {
 
     await waitFor(() => expect(screen.getByRole("textbox")).toBeEnabled());
     expect(
-      screen.getByRole("button", { name: /选择项目|Select project/ }),
+      screen.getByRole("button", { name: /^(选择项目|Select project)$/ }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /选择启动模式|Select launch mode/ }),
+      screen.getByRole("button", {
+        name: /选择项目所在的机器|Choose the machine/,
+      }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /选择分支|Select branch/ }),
