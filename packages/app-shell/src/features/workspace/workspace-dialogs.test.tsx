@@ -190,12 +190,12 @@ describe("WorkspaceDialogs for a project on a server", () => {
     expect(screen.getByRole("button", { name: "删除" })).toBeEnabled();
   });
 
-  it("offers no server while adding a project, because servers cannot be added yet", () => {
+  it("offers a server while adding a project", () => {
     useUiStore.getState().setDialog({ kind: "project" });
     renderForServer();
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(screen.queryByText("SSH 服务器")).toBeNull();
+    expect(screen.getByText("SSH 服务器")).toBeInTheDocument();
   });
 });
 
