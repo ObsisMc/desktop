@@ -396,24 +396,28 @@ export function MessageList({
                 parkedSelectionTextRef.current.length > 0;
             }}
           >
-            <div
-              ref={contentRef}
-              className="mx-auto w-full max-w-[760px] px-3 pb-4 pt-5 sm:px-5 sm:pt-8"
-              style={
-                windowed
-                  ? { height: virtualizer.getTotalSize(), position: "relative" }
-                  : undefined
-              }
-            >
-              <OperationNavigation.Provider value={navigateToOperation}>
-                {renderedRows}
-              </OperationNavigation.Provider>
+            <div ref={contentRef} className="px-3 pb-4 pt-5 sm:px-5 sm:pt-8">
+              {/* Windowed rows are positioned absolutely, so padding on their own container would
+                  not hold them off the edges. The width matches the composer below. */}
+              <div
+                data-slot="message-rows"
+                className="relative mx-auto w-full max-w-[760px]"
+                style={
+                  windowed ? { height: virtualizer.getTotalSize() } : undefined
+                }
+              >
+                <OperationNavigation.Provider value={navigateToOperation}>
+                  {renderedRows}
+                </OperationNavigation.Provider>
+              </div>
             </div>
             {footer && (
-              <div className="mx-auto w-full max-w-[760px] px-3 pb-4 sm:px-5">
-                <OperationNavigation.Provider value={navigateToOperation}>
-                  {footer}
-                </OperationNavigation.Provider>
+              <div className="px-3 pb-4 sm:px-5">
+                <div className="mx-auto w-full max-w-[760px]">
+                  <OperationNavigation.Provider value={navigateToOperation}>
+                    {footer}
+                  </OperationNavigation.Provider>
+                </div>
               </div>
             )}
           </TextEditContextMenu>
